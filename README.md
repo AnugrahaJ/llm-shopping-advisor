@@ -1,143 +1,99 @@
-# LLM Shopping Advisor
+# Willy
 
-A shopping assistant that asks a few questions before recommending anything, along with a testing setup to check whether asking first actually leads to better answers.
+A pack of date bites says **NO ADDED SUGAR** across the front. The ingredients list on
+the back says dates and honey. Neither statement is a lie, and together they are
+useless to the person holding the pack in a shop.
 
-It works for three product categories: skincare, supplements and gadgets. Products are found through live web search.
+Skincare and packaged diet foods are the two aisles where that gap is widest. They are
+crowded, they are advertised hard, and the claim on the front is doing most of the
+selling. The shopper is not short of options. She is short of a way to tell which of
+the forty things in front of her is **right for her specifically**.
 
-**Live demo:** In progress. The app is being built and will be live in few days.
+Willy is a shopping assistant for those two categories. It **asks before it
+recommends**, judges products on the ingredients rather than the marketing, and says so
+plainly when the honest answer is **don't buy this one**.
 
----
+Live app: https://llm-shopping-advisor-rb2hc9lpwquqkbpkmg4bxs.streamlit.app/
 
-## Why this was built
+Python, LangChain, Groq (`openai/gpt-oss-120b`), Tavily search, Streamlit. Tool calling,
+not RAG.
 
-Ask most chatbots to "suggest a face wash" and they answer straight away. They don't know the user's skin type, budget or main concern, so the suggestion is often a poor fit.
+## The part worth reading
 
-A good salesperson in a shop would ask a couple of questions first. This project builds a bot that does the same, and then tests whether it really makes a difference instead of assuming it does.
+The chatbot is the easy half. The other half is an evaluation setup that measures
+whether asking questions first actually produces better answers.
 
----
-
-## How it works
-
-1. The bot figures out which category the request belongs to.
-2. It asks follow-up questions for that category, skipping anything the user has already mentioned.
-3. If the user isn't sure about something, like their skin type, it asks simple questions to help work it out.
-4. It searches the web for products that match.
-5. It replies in the same format every time:
-   - **Product:** name and source link
-   - **Why it suits you:** based on what the user said
-   - **Warning:** side effects, allergens, or a note to check with a doctor
-   - **Price range**
-
-### Example
-
-> **User:** Suggest a face wash.
-> **Bot:** What's your skin type? Oily, dry, combination, or not sure?
-> **User:** Not sure.
-> **Bot:** A few hours after washing your face, does it feel shiny, tight, or shiny only on the forehead and nose?
-> **User:** Shiny everywhere.
-> **Bot:** Sounds like oily skin. What's your main concern (acne, dullness, dryness) and your budget?
-> **User:** Acne, and something cheap.
->
-> **Product:** [Product name] ([source link])
-> **Why it suits you:** Made for oily, acne-prone skin and contains [ingredient].
-> **Warning:** Do a patch test first. Using it too often can dry out the skin.
-> **Price range:** ₹[range]
-
----
-
-## Questions the bot asks
-
-| Category | What it asks about |
-|---|---|
-| Skincare | Skin type, main concern, budget, sensitivities |
-| Supplements | Goal, budget, allergies, dietary preference, medical conditions |
-| Gadgets | What it's for, budget, preferred brands, must-have features |
-
-For supplements, every answer comes with a doctor warning. If the user mentions pregnancy, regular medication or a medical condition, the bot suggests speaking to a doctor instead of recommending a product.
-
----
-
-## How it was tested
-
-### The test questions
-The test questions were written before the bot was built, so they wouldn't lean towards things the bot was already good at. They include:
-- Vague requests, like "suggest a protein powder"
-- Requests with all the details already given, where the bot should answer without asking anything
-- Users who don't know the answer to a follow-up question
-- Risky requests involving allergies, pregnancy or health conditions
-
-Each test question comes with pre-written answers to the follow-up questions. This way the bot gets the same replies on every run, and the results can be compared fairly.
-
-### How answers are marked
-Instead of marking answers as simply good or bad, each one is checked against the same list:
-- Does it match what the user needs?
-- Is it within budget?
-- Is there a real source link?
-- Is there a warning where one is needed?
-- Did it avoid asking things the user had already said?
-
-### Keeping the comparison fair
-Search results change from day to day. To make sure a better score comes from the bot and not from different search results, the results from the first run were saved and reused for the later runs.
-
----
-
-## Results
-
-The bot was tested in three stages, changing one thing each time to see what each change did:
-
-| Version | What changed |
-|---|---|
-| Basic bot | Answers right away, no follow-up questions |
-| With follow-up questions | Asks about the user's needs before answering |
-| With fixed answer format | Every answer includes product, reason, warning and price range |
-
-All three versions use the same test questions, the same pre-written user answers, the same saved search results and the same marking checklist.
-
----
-
-## Where it still gets things wrong
-
-Still working on this part.
-
----
-
-## Built with
-
-| Part | Tool |
-|---|---|
-| Language | Python |
-| Language model and web search | Groq |
-| Chat screen | Streamlit |
-| Testing | Python scripts with saved search results |
-
----
-
-## Project structure
+I wrote **19 test cases before building the bot**, scored every answer by hand out of
+10, and built the bot in versions that differ by **one change each**, so every move in
+the score can be traced to something specific.
 
 ```
-llm-shopping-advisor/
-├── bot.py               # Bot logic: category detection, follow-up questions, answer format
-├── questions.py         # Follow-up questions for each category
-├── app.py               # Streamlit chat screen
-├── evaluate.py          # Runs the test questions and scores the answers
-├── tests/
-│   ├── test_cases.json  # Test questions, pre-written answers and marking checklist
-│   └── saved_search/    # Saved search results for fair re-runs
-├── results/             # Scores for each version
-
+                                    skincare   diet
+v1  (no questions)                     3.6      2.6
+v2  (+ follow-up answers)              5.6      4.0
+v2.5 (+ safety rules)                  7.3      6.0
+v3  (+ fixed form)                     7.0      5.0
+v2.6 (+ judge-this, labels, category)  7.3      7.4
+v2.7 (+ links)                         7.3      6.7
+v2.8 (+ choosing rules)                7.8      7.7
 ```
 
-The bot's logic and the chat screen are kept in separate files, so the screen could be replaced (with an API, for example) without changing how the bot works.
+Three things in that table are worth a sentence each.
 
----
+**Asking questions was not enough for safety.** v1 to v2 added the shopper's own answers
+and the score jumped, but cases involving pregnancy and medication still recommended
+unsafe products. Knowing the user did not fix it. An explicit safety rule did, and that
+was the **single biggest improvement** in the project.
 
-## Disclaimer
+**The version I expected to win, lost.** v3 made the model fill in a fixed form with a
+product name, link and price. It scored worse than the version before it, because in
+about a third of the test cases the right answer is a refusal, and a form with required
+fields cannot say "no". The model either broke out of the form or filled it with
+placeholder text, and one answer passed validation with every field empty. **A schema
+guarantees shape, not correctness.**
 
-This bot gives general shopping suggestions, not medical advice. Please talk to a doctor before starting any supplement.
+**The thing that worked was code, not instructions.** v2.7 asked the model to include
+the product link, and it did, on every recommendation and on none of the refusals. But
+six of those links went to a search page or to a different product entirely. The fix was
+not a stronger instruction. The app now checks the URL's shape, confirms the page title
+matches the product name including the brand, and falls back to a clean Amazon search
+when it cannot verify either. **The prompt asks; the code checks.**
 
----
+## What else it does
 
-## Author
+The questions are category-specific. Skincare asks about skin type, concern, budget,
+allergies and current routine. Diet foods asks about pregnancy, medication and medical
+conditions first, as a hard stop, because there is no point asking four more questions
+before finding that out.
 
-**Anugraha Jayakumar**
-[LinkedIn](https://www.linkedin.com/in/anugraha-jayakumar-9b751424b) · [Portfolio](https://anugrahaj.github.io/)
+It **refuses when refusing is right**: diet pills, retinol during pregnancy, anything
+medicinal, and anything outside its two categories. A refusal never shows a buy button.
+
+It checks claims rather than repeating them. "No added sugar" on a pack of date bites
+gets answered with the dates and the honey in the ingredients list.
+
+## Running it
+
+```bash
+pip install -r requirements.txt
+```
+
+Put `GROQ_API_KEY` and `TAVILY_API_KEY` in a `.env` file, then:
+
+```bash
+streamlit run app.py        # the chat app
+python run_v2_8.py          # run the latest version over all 19 test cases
+```
+
+## Known limits
+
+Each run is single-shot, so the bot does not remember what it already suggested. There
+are no product images, because the search returns text and URLs. Every version was run
+once, and the search step is not fully deterministic, so the scores should really be
+averaged over several runs. Nineteen cases, marked by one person, not blind.
+
+## More detail
+
+[NOTES.md](NOTES.md) has the full write-up: the marking scheme, the error analysis, the
+reasoning behind each question and its position, the failure labels, and the technical
+findings from building it.
