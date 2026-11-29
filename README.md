@@ -1,5 +1,7 @@
 # Willy
 
+*The shopping assistant that reads the label.*
+
 A pack of date bites says **NO ADDED SUGAR** across the front. The ingredients list on
 the back says dates and honey. Neither statement is a lie, and together they are
 useless to the person holding the pack in a shop.
