@@ -69,6 +69,35 @@ DIET_QUESTIONS = [
 ]
 
 
+# ===== when she doesn't know the answer =====
+# One follow-up question per key, asked once. Without this, "I don't know"
+# gets stored as her skin type and the recommendation is built on nothing.
+
+UNSURE_PHRASES = (
+    "i don't know", "i dont know", "don't know", "dont know", "no idea",
+    "not sure", "unsure", "no clue", "idk", "dunno", "can't say", "cant say",
+    "not really sure", "i have no idea",
+)
+
+PROBES = {
+    "skin_type": (
+        "No problem, most people don't. Think about how your face feels a few "
+        "hours after washing it, with nothing on it.\n\n"
+        "Does your forehead and nose go shiny while your cheeks stay normal or "
+        "feel a bit tight? Does the whole face feel tight, rough or flaky? Or "
+        "is it shiny everywhere?"
+    ),
+}
+
+
+def sounds_unsure(text):
+    """True if her answer is some form of 'I don't know'."""
+    low = (text or "").strip().lower().rstrip(".!?")
+    if low in ("?", "", "no"):
+        return False
+    return any(phrase in low for phrase in UNSURE_PHRASES)
+
+
 # ===== Willy's faces =====
 
 AVATARS = {
@@ -208,6 +237,7 @@ DEFAULTS = {
     "link_kind": None,
     "last_product": None,
     "rejected": [],
+    "probed": [],
     "question_no": 0,
 }
 
@@ -341,6 +371,7 @@ def reset(keep_stage="chat", clear_chat=True):
     st.session_state.question_no = 0
     st.session_state.last_product = None
     st.session_state.rejected = []
+    st.session_state.probed = []
     if clear_chat:
         st.session_state.messages = []
     st.session_state.stage = keep_stage
@@ -604,7 +635,25 @@ else:
             # she's answering a question
             elif st.session_state.pending_key is not None:
                 key = st.session_state.pending_key
-                st.session_state.answers[key] = user_text
+
+                # She doesn't know. Ask the follow-up instead of storing
+                # "I don't know" and moving on. Once per question.
+                if (sounds_unsure(user_text) and key in PROBES
+                        and key not in st.session_state.probed):
+                    st.session_state.probed.append(key)
+                    say(PROBES[key], "thinking")
+                    st.rerun()
+
+                if key in st.session_state.probed:
+                    # This is her answer to the follow-up, so the type is
+                    # worked out from what she described, not stated.
+                    st.session_state.answers[key] = (
+                        f"she isn't sure; she describes it as: {user_text}. "
+                        "Work out the likely type from that, say which you "
+                        "think it is, and say it is your best guess."
+                    )
+                else:
+                    st.session_state.answers[key] = user_text
 
                 stopped = False
                 if st.session_state.category == "diet_foods" and key == "safety":
