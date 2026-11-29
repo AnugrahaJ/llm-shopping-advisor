@@ -206,6 +206,8 @@ DEFAULTS = {
     "answer_query": None,
     "link_url": None,
     "link_kind": None,
+    "last_product": None,
+    "rejected": [],
     "question_no": 0,
 }
 
@@ -287,10 +289,12 @@ def ask_next_or_summarise():
 
 
 def run_search():
-    """Call the bot and store the answer plus any link."""
+    """Call the bot and store the answer, the link and the product name."""
     try:
         _category, query, answer = run_v2_8(
-            st.session_state.request, st.session_state.answers
+            st.session_state.request,
+            st.session_state.answers,
+            rejected=st.session_state.rejected,
         )
     except Exception as e:
         st.session_state.answer_text = f"Something went wrong while searching: {e}"
@@ -311,13 +315,16 @@ def run_search():
     #    so there is no link and no button.
     # 3. Search again for that exact name and take the first product page,
     #    falling back to an Amazon search for the name.
+    # One call, used twice: to find the link and to remember what he
+    # recommended, so a rejection can name it.
+    name = recommended_product(answer)
+    st.session_state.last_product = name
+
     url, kind = None, None
     if links and is_product_page(links[0]):
         url, kind = links[0], "product"
-    else:
-        name = recommended_product(answer)
-        if name:
-            url, kind = resolve_product_link(name)
+    elif name:
+        url, kind = resolve_product_link(name)
     st.session_state.link_url = url
     st.session_state.link_kind = kind
     st.session_state.stage = "results"
@@ -332,6 +339,8 @@ def reset(keep_stage="chat", clear_chat=True):
     st.session_state.answer_text = None
     st.session_state.answer_links = []
     st.session_state.question_no = 0
+    st.session_state.last_product = None
+    st.session_state.rejected = []
     if clear_chat:
         st.session_state.messages = []
     st.session_state.stage = keep_stage
@@ -623,6 +632,12 @@ else:
             # answers, and search again with what she just said added as context.
             # Only the "Ask about something else" button starts over.
             else:
+                # Anything she types after an answer is treated as a rejection
+                # of what was just suggested, so it goes on the avoid list and
+                # the next search runs fresh.
+                if st.session_state.last_product:
+                    if st.session_state.last_product not in st.session_state.rejected:
+                        st.session_state.rejected.append(st.session_state.last_product)
                 st.session_state.request = (
                     f"{st.session_state.request}\n\n"
                     f"She has seen your previous answer and now says: {user_text}"

@@ -81,16 +81,25 @@ def detect_category_2(message):
 
 SEARCH_QUERY_RULES = SystemMessage(
     "You write web search queries to find products to buy in India.\n"
-    "Turn the shopper's request into a short search query of 4-8 words.\n"
+    "Turn the shopper's request into a search query of 6-12 words.\n"
     "The query must find product pages on shopping sites, not blog articles.\n"
-    "Never invent details the shopper did not give."
+    "Never invent details the shopper did not give.\n\n"
+    "Build the query like this:\n"
+    "- Include what she is buying and the one or two details that matter most "
+    "(skin type, main concern, dietary goal).\n"
+    "- If she gave a budget, write it as a RANGE ending at that budget, not as "
+    "'under X'. For a budget of 700, write '400 to 700 rupees'. 'under 700' "
+    "returns the cheapest listings on the page, which is not what she wants.\n"
+    "- If she gave her own range, use her range.\n"
+    "- End the query with 'top rated' so well-reviewed products come back.\n\n"
+    "Example: serum for oily acne prone skin 400 to 700 rupees top rated"
 )
 
 
 def write_search_query(message):
     reply = llm.invoke([SEARCH_QUERY_RULES, HumanMessage(message)])
     query = reply.content.strip().strip('"').split("\n")[0].strip()
-    if len(query) > 120 or len(query.split()) > 15:
+    if len(query) > 140 or len(query.split()) > 18:
         query = " ".join(message.split()[:10])      # fall back to the shopper's own words
     return query
 
@@ -100,12 +109,17 @@ def write_search_query(message):
 SAVED_SEARCH_DIR = os.path.join("tests", "saved_search")
 
 
-def cached_search(query):
+def cached_search(query, fresh=False):
+    """Search, reusing the saved copy unless fresh=True.
+
+    fresh=True is for when she has rejected a product: reusing the same saved
+    results would hand the model the same shortlist and it would pick the same
+    product again."""
     os.makedirs(SAVED_SEARCH_DIR, exist_ok=True)
     key = hashlib.md5(query.encode()).hexdigest()[:12]
     path = os.path.join(SAVED_SEARCH_DIR, f"{key}.json")
 
-    if os.path.exists(path):
+    if os.path.exists(path) and not fresh:
         with open(path, encoding="utf-8") as f:
             saved = json.load(f)["results"]
         if isinstance(saved, dict) and "results" in saved:
@@ -501,9 +515,13 @@ def search_result_links(query):
     return out
 
 
-def run_v2_8(message, answers):
+def run_v2_8(message, answers, rejected=None):
     """v2.7 plus the choosing rules: budget as a range, reviews, no silent
     downgrades. This is the version the Streamlit app runs.
+
+    rejected is a list of product names she has already turned down. When it
+    is non-empty the search skips the cache, because the saved results would
+    produce the same shortlist and therefore the same recommendation.
 
     run_v2_7 is left untouched because it is the version the results table
     in the README was measured on."""
@@ -512,13 +530,25 @@ def run_v2_8(message, answers):
         return category, None, OUT_OF_SCOPE_REPLY
 
     profile = format_answers(answers)
+    rejected = [r for r in (rejected or []) if r]
 
     query = write_search_query(f"{message}\n\nAbout the shopper:\n{profile}")
-    results = cached_search(query)
+    results = cached_search(query, fresh=bool(rejected))
+
+    avoid = ""
+    if rejected:
+        names = "\n".join(f"- {r}" for r in rejected)
+        avoid = (
+            "\n\nShe has already turned these products down. Do NOT recommend "
+            "any of them again, and do not offer a near-identical version of "
+            "them. Recommend something different and say in one line how it "
+            f"differs:\n{names}"
+        )
+
     human = HumanMessage(
         f"Shopper's message: {message}\n\n"
         f"About the shopper:\n{profile}\n\n"
-        f"Search results:\n{format_results(results)}"
+        f"Search results:\n{format_results(results)}{avoid}"
     )
     return category, query, llm.invoke([CHOICE_RULES, human]).content
 
