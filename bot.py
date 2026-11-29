@@ -38,7 +38,7 @@ except Exception:
 llm = ChatGroq(model="openai/gpt-oss-120b", temperature=0)
 
 search = TavilySearch(
-    max_results=3,
+    max_results=5,
     include_domains=["amazon.in", "flipkart.com", "nykaa.com", "myntra.com"],
 )
 
@@ -175,6 +175,26 @@ LINK_RULES = SystemMessage(
     "- If you are NOT recommending a product — a safety refusal, a medicinal "
     "item, or nothing suitable found — do not give any link."
 )
+CHOICE_RULES = SystemMessage(
+    LINK_RULES.content + "\n\n"
+    "CHOOSING BETWEEN PRODUCTS:\n"
+    "- Treat her budget as a target range, not just a ceiling. If she says "
+    "Rs 700, aim for something in the upper half of that, roughly Rs 400-700. "
+    "A Rs 150 product is not a good answer to a Rs 700 budget unless she asked "
+    "for the cheapest option.\n"
+    "- If she gives a range, such as Rs 500 to Rs 700, stay inside it.\n"
+    "- Say how many ratings or reviews the product has, if the search results "
+    "show it. Prefer a well-reviewed product over an unknown one at a similar "
+    "price, and say which you chose and why.\n"
+    "- If the search results show no reviews for a product, say that plainly. "
+    "Do not present an unreviewed product as a safe bet.\n"
+    "- If nothing in the results fits her range, say so and tell her what you "
+    "did find. Do not quietly fall back to a much cheaper product and present "
+    "it as a match.\n"
+    "- If she rejects a product and asks for another, do not offer the same one "
+    "again, and say briefly how the new one differs."
+)
+
 # ===== STEP 3b: the fixed answer form (v3 only) =====
 
 class SkincareAnswer(BaseModel):
@@ -479,6 +499,28 @@ def search_result_links(query):
         if url and url not in out:
             out.append(url)
     return out
+
+
+def run_v2_8(message, answers):
+    """v2.7 plus the choosing rules: budget as a range, reviews, no silent
+    downgrades. This is the version the Streamlit app runs.
+
+    run_v2_7 is left untouched because it is the version the results table
+    in the README was measured on."""
+    category = detect_category_2(message)
+    if category == "other":
+        return category, None, OUT_OF_SCOPE_REPLY
+
+    profile = format_answers(answers)
+
+    query = write_search_query(f"{message}\n\nAbout the shopper:\n{profile}")
+    results = cached_search(query)
+    human = HumanMessage(
+        f"Shopper's message: {message}\n\n"
+        f"About the shopper:\n{profile}\n\n"
+        f"Search results:\n{format_results(results)}"
+    )
+    return category, query, llm.invoke([CHOICE_RULES, human]).content
 
 
 def extract_links(text):

@@ -23,7 +23,7 @@ import base64
 import streamlit as st
 from langchain_core.messages import SystemMessage, HumanMessage
 
-from bot import (llm, detect_category_2, run_v2_7, extract_links,
+from bot import (llm, detect_category_2, run_v2_8, extract_links,
                  is_product_page, recommended_product, resolve_product_link,
                  OUT_OF_SCOPE_REPLY)
 
@@ -289,7 +289,7 @@ def ask_next_or_summarise():
 def run_search():
     """Call the bot and store the answer plus any link."""
     try:
-        _category, query, answer = run_v2_7(
+        _category, query, answer = run_v2_8(
             st.session_state.request, st.session_state.answers
         )
     except Exception as e:
