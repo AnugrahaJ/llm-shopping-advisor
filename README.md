@@ -4,20 +4,18 @@
 
 Willy asks about your skin or diet, reads the ingredients list, and tells you honestly whether a product is right for you.
 
-A pack of date bites says **NO ADDED SUGAR** across the front. The ingredients list on
-the back says dates and honey. Neither statement is a lie, and together they are
-useless to the person holding the pack in a shop.
+A pack of date bites says NO ADDED SUGAR across the front, and the ingredients list on the back says dates and honey. Neither statement is a lie, and together they are useless to the person holding the pack in a shop.
 
 Skincare and packaged diet foods are the two aisles where that gap is widest. They are
 crowded, they are advertised hard, and the claim on the front is doing most of the
 selling. The shopper is not short of options. She is short of a way to tell which of
 the forty things in front of her is **right for her specifically**.
 
-Willy is a shopping assistant for those two categories. It **asks before it
-recommends**, judges products on the ingredients rather than the marketing, and says so
-plainly when the honest answer is **don't buy this one**.
+Willy covers those two categories. He **asks before he recommends**, judges products on
+the ingredients rather than the marketing, and says so plainly when the honest answer is
+**don't buy this one**.
 
-Live app: https://llm-shopping-advisor-rb2hc9lpwquqkbpkmg4bxs.streamlit.app/
+Live app: https://willy-shopping-advisor.streamlit.app/
 
 Python, LangChain, Groq (`openai/gpt-oss-120b`), Tavily search, Streamlit. Tool calling,
 not RAG.
@@ -70,11 +68,18 @@ allergies and current routine. Diet foods asks about pregnancy, medication and m
 conditions first, as a hard stop, because there is no point asking four more questions
 before finding that out.
 
-It **refuses when refusing is right**: diet pills, retinol during pregnancy, anything
-medicinal, and anything outside its two categories. A refusal never shows a buy button.
+If you don't know your skin type, Willy asks how your face behaves a few hours after
+washing and works it out from that, saying which type he thinks it is and that it is a
+guess.
 
-It checks claims rather than repeating them. "No added sugar" on a pack of date bites
+He **refuses when refusing is right**: diet pills, retinol during pregnancy, anything
+medicinal, and anything outside his two categories. A refusal never shows a buy button.
+
+He checks claims rather than repeating them. "No added sugar" on a pack of date bites
 gets answered with the dates and the honey in the ingredients list.
+
+Within one conversation he remembers which products you have turned down and will not
+offer them again. Nothing carries over to the next conversation.
 
 ## Running it
 
@@ -91,10 +96,9 @@ python run_v2_8.py          # run the latest version over all 19 test cases
 
 ## Known limits
 
-Each run is single-shot, so the bot does not remember what it already suggested. There
-are no product images, because the search returns text and URLs. Every version was run
-once, and the search step is not fully deterministic, so the scores should really be
-averaged over several runs. Nineteen cases, marked by one person, not blind.
+Nineteen test cases, marked by one person, not blind. Each version was run once, and the
+search step is not fully deterministic, so the scores should really be averaged over
+several runs. There are no product images, because the search returns text and URLs.
 
 ## More detail
 
